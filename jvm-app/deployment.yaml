@@ -1,0 +1,54 @@
+﻿apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jvm-load-app
+  namespace: app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: jvm-load-app
+  template:
+    metadata:
+      labels:
+        app: jvm-load-app
+    spec:
+      containers:
+        - name: app
+          image: jvm-load-app:1.0
+          imagePullPolicy: Never
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "250m"
+            limits:
+              memory: "768Mi"
+              cpu: "1000m"
+          env:
+            - name: OTEL_SERVICE_NAME
+              value: "jvm-load-app"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: "http://otel-collector-opentelemetry-collector.monitoring.svc.cluster.local:4317"
+            - name: OTEL_EXPORTER_OTLP_PROTOCOL  # <--- ДОБАВИТЬ ЭТУ СТРОКУ
+              value: "grpc"                      # <--- И ЭТУ
+            - name: OTEL_METRICS_EXPORTER
+              value: "otlp"
+          ports:
+            - containerPort: 8080
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: jvm-load-app
+  namespace: app
+spec:
+  selector:
+    app: jvm-load-app
+  ports:
+    - port: 8080
+      targetPort: 8080
